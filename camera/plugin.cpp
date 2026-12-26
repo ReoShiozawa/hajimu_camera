@@ -1,4 +1,4 @@
-#define PACKAGE_VERSION "0.2.0"
+#define PACKAGE_VERSION "0.2.1"
 #ifndef _WIN32
 #include <spawn.h>
 #include <sys/wait.h>

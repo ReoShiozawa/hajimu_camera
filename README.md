@@ -12,3 +12,5 @@ P["capture"](255,"shot.png")
 ```
 
 検証: `python3 stress.py camera /path/to/nihongo`。
+
+指定撮影/capture_fit(255,"square.png",160,160) は幅・高さを1～4096で指定します。縦横比を維持し、余白は黒で埋めます。

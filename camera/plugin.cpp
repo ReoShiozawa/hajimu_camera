@@ -1,3 +1,4 @@
+#define PACKAGE_VERSION "0.2.0"
 #ifndef _WIN32
 #include <spawn.h>
 #include <sys/wait.h>
@@ -7,7 +8,7 @@ extern char **environ;
 #endif
 #include "common.hpp"
 #include <filesystem>
-static Value capture(int,Args a){
+static Value capture(int argc,Args a){
 #ifdef _WIN32
     bool named=a[0].type==VALUE_STRING;
     int device=named?-1:integer(a[0],255,255);
@@ -34,6 +35,11 @@ static Value capture(int,Args a){
 #else
     else args.insert(args.end(),{"v4l2","-i","/dev/video"+to_string(device)});
 #endif
+    if(argc==4){
+        string width=to_string(integer(a[2],1,4096)),height=to_string(integer(a[3],1,4096));
+        args.insert(args.end(),{"-vf","scale="+width+":"+height+
+            ":force_original_aspect_ratio=decrease,pad="+width+":"+height+":(ow-iw)/2:(oh-ih)/2,setsar=1"});
+    }
     args.insert(args.end(),{"-frames:v","1","-threads","1","-update","1",path});
 #ifdef _WIN32
     // PATHを明示し、作業フォルダーの同名プログラムを優先しない。
@@ -79,4 +85,4 @@ static Value capture(int,Args a){
     throw runtime_error("撮影タイムアウト");
 #endif
 }
-PLUGIN("hajimu_camera",API("撮影","capture",capture,2))
+PLUGIN("hajimu_camera",API("指定撮影","capture_fit",capture,4),API("撮影","capture",capture,2))

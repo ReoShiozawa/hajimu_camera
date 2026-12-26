@@ -2,3 +2,6 @@
 表示(P["撮影"](255,"shot.png"))
 P["capture"](255,"shot.png")
 表示(P["last_error"]() != "")
+表示(P["capture_fit"](255,"square.png",160,160))
+P["指定撮影"](255,"invalid.png",0,100)
+表示(P["last_error"]() != "")

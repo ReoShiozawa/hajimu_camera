@@ -1,0 +1,82 @@
+#ifndef _WIN32
+#include <spawn.h>
+#include <sys/wait.h>
+#include <signal.h>
+#include <unistd.h>
+extern char **environ;
+#endif
+#include "common.hpp"
+#include <filesystem>
+static Value capture(int,Args a){
+#ifdef _WIN32
+    bool named=a[0].type==VALUE_STRING;
+    int device=named?-1:integer(a[0],255,255);
+#else
+    int device=integer(a[0],0,255);
+#endif
+    string path=str(a[1]);
+    check(path.size()>4 && path.substr(path.size()-4)==".png" && path.find(':')==string::npos && path[0]!='-' && path.find('%')==string::npos,"PNGの保存先を指定してください");
+    auto dest=filesystem::u8path(path);
+    check(!filesystem::exists(dest),"保存先がすでに存在します");
+    auto verify=[&](){
+        ifstream input(dest,ios::binary);
+        char signature[8];
+        check(input.read(signature,8) && string(signature,8)=="\x89PNG\r\n\x1a\n","PNGが生成されませんでした");
+        return hajimu_bool(true);
+    };
+    // シェルは介さず、入力機器と出力形式を固定する。
+    vector<string> args={"ffmpeg","-nostdin","-loglevel","error","-n","-f"};
+    if(device==255) args.insert(args.end(),{"lavfi","-i","testsrc=size=320x240"});
+#ifdef _WIN32
+    else args.insert(args.end(),{"dshow","-i","video="+str(a[0])});
+#elif defined(__APPLE__)
+    else args.insert(args.end(),{"avfoundation","-i",to_string(device)+":none"});
+#else
+    else args.insert(args.end(),{"v4l2","-i","/dev/video"+to_string(device)});
+#endif
+    args.insert(args.end(),{"-frames:v","1","-threads","1","-update","1",path});
+#ifdef _WIN32
+    // PATHを明示し、作業フォルダーの同名プログラムを優先しない。
+    wchar_t binary[32768];
+    auto env=_wgetenv(L"PATH");
+    auto count=env?SearchPathW(env,L"ffmpeg.exe",nullptr,32768,binary,nullptr):0;
+    check(count && count<32768,"PATHにffmpeg.exeが必要です");
+    wstring command;
+    for(auto& arg:args){
+        check(arg.find('"')==string::npos && !arg.empty() && arg.back()!='\\',"引数が不正です");
+        command+=L"\""+filesystem::u8path(arg).wstring()+L"\" ";
+    }
+    STARTUPINFOW startup{};
+    startup.cb=sizeof(startup);
+    PROCESS_INFORMATION p{};
+    check(CreateProcessW(binary,command.data(),nullptr,nullptr,FALSE,CREATE_NO_WINDOW,nullptr,nullptr,&startup,&p),"撮影開始失敗");
+    CloseHandle(p.hThread);
+    auto status=WaitForSingleObject(p.hProcess,10000);
+    if(status!=WAIT_OBJECT_0) TerminateProcess(p.hProcess,1);
+    DWORD code=1;
+    GetExitCodeProcess(p.hProcess,&code);
+    CloseHandle(p.hProcess);
+    check(status==WAIT_OBJECT_0 && code==0,"撮影失敗またはタイムアウト");
+    return verify();
+#else
+    vector<char*> argv;
+    for(auto& arg:args) argv.push_back(arg.data());
+    argv.push_back(nullptr);
+    pid_t pid;
+    check(posix_spawnp(&pid,"ffmpeg",nullptr,nullptr,argv.data(),environ)==0,"ffmpegが必要です");
+    int status;
+    for(int i=0;i<200;i++){
+        auto result=waitpid(pid,&status,WNOHANG);
+        if(result==pid){
+            check(WIFEXITED(status) && WEXITSTATUS(status)==0,"撮影失敗");
+            return verify();
+        }
+        check(result>=0 || errno==EINTR,"プロセス待機失敗");
+        usleep(50000);
+    }
+    kill(pid,SIGKILL);
+    while(waitpid(pid,&status,0)<0 && errno==EINTR){}
+    throw runtime_error("撮影タイムアウト");
+#endif
+}
+PLUGIN("hajimu_camera",API("撮影","capture",capture,2))

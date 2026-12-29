@@ -1,8 +1,9 @@
 # hajimu_camera
 
-Still image capture for Hajimu · [v0.2.1](https://github.com/ReoShiozawa/hajimu_camera/releases/tag/v0.2.1) · [API](#api) · [技術資料](docs/usage.md) · [変更履歴](CHANGELOG.md)
+Camera capture and recording for Hajimu · [v0.3.0](https://github.com/ReoShiozawa/hajimu_camera/releases/tag/v0.3.0) · [API](#api) · [技術資料](docs/usage.md) · [変更履歴](CHANGELOG.md)
 
-FFmpegを利用してカメラからPNGを保存します。テスト映像ならカメラ権限も実機も不要です。
+FFmpegで静止画の保存、連続フレーム取得、時間指定のMP4録画ができます。テスト映像ならカメラ権限も実機も不要です。
+Timed MP4 recording is available in this source build. See [録画 / Recording](docs/usage.md).
 
 ## 導入
 
@@ -48,19 +49,29 @@ snapshot.png は新規ファイルにしてください。255はテスト映像�
 |---|---|
 | `撮影` | `capture(device, path)` |
 | `指定撮影` | `capture_fit(device, path, width, height)` |
+| `録画` | `record(device, path, seconds)` |
+| `指定録画` | `record_fit(device, path, seconds, width, height, fps)` |
+| `開始` | `open(device, width, height, fps)` |
+| `カメラ一覧` | `list_devices()` |
+| `次フレーム` | `read_frame(stream)` |
+| `閉じる` | `close(stream)` |
 | `エラー` | `last_error()` |
 
 失敗時は次の操作の前に `P["エラー"]()` を確認してください。通常の戻り値が偽、空配列、0の場合と区別できます。制限とデータ形式は[技術資料](docs/usage.md)を参照してください。
 
 ## 開発とテスト
 
-C++17、make、Python 3を使います。リポジトリ直下で実行してください。
+C++17、make、Python 3を使います。動画の検証には PATH 上の ffmpeg と ffprobe が必要です。リポジトリ直下で実行してください。
 
 ```sh
 make
-python3 stress.py camera /path/to/nihongo
-python3 tests/regression.py /path/to/nihongo
+make test HAJIMU=/path/to/nihongo
+make test-memory HAJIMU=/path/to/nihongo  # POSIX, 100000 synthetic frames
 ```
+
+`make` の既定は all（ビルドのみ）。`make test` はビルド後、stress.py と tests/regression.py を順に実行します。
+The default target only builds. Run `make test` for stress and regression checks.
+Override `HAJIMU` and `PYTHON` as needed. The runtime is searched in ../../jp, ../../../jp and the current directory.
 
 修正PRには、変更前に失敗して変更後に成功する最小の例を添えてください。[不具合報告](https://github.com/ReoShiozawa/hajimu_camera/issues/new)にはOS、はじむとパッケージの版、期待結果、実際の出力を記載し、認証情報や個人データは除いてください。
 

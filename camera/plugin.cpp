@@ -222,7 +222,7 @@ static Value recordVideo(int argc,Args a){
     // Count decoded frames, not the container's declared duration.
     vector<string> verify={"ffmpeg","-nostdin","-loglevel","error","-xerror","-n",
         "-protocol_whitelist","file","-f","mov","-i",file,"-map","0:v:0","-an",
-        "-vsync","0","-threads","1","-f","framecrc",staging.checksums.u8string()};
+        "-fps_mode","passthrough","-threads","1","-f","framecrc",staging.checksums.u8string()};
     runCapture(verify,seconds+10);
     ifstream report(staging.checksums);
     string line;

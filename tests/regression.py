@@ -102,8 +102,10 @@ exit 1
     clip="-動画 50%.MP4"
     run(d, f'''
     print(P["指定録画"](255,"{clip}",2,160,90,12))
+    print(P["last_error"]())
     print(P["record"](255,"default.mp4",1))
-    ''', ["真","真"])
+    print(P["last_error"]())
+    ''', ["真","","真",""])
     for name,w,h,fps,seconds in [(clip,160,90,12,2),("default.mp4",640,480,25,1)]:
         info=json.loads(subprocess.check_output([
             "ffprobe","-v","error","-count_frames","-show_streams","-of","json",str(d/name)
